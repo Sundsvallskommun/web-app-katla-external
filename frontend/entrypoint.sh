@@ -20,10 +20,10 @@ replace_in_next() {
 
 echo "Replacing runtime environment variables..."
 echo "Running as user: $(id)"
-
 # --- Non NEXT_PUBLIC vars (explicit placeholders) ---
 replace_in_next "DOMAIN_NAME_PLACEHOLDER" "${DOMAIN_NAME:-__UNSET__}"
 replace_in_next "ADMIN_URL_PLACEHOLDER" "${ADMIN_URL:-__UNSET__}"
+replace_in_next "INTERNAL_API_URL_PLACEHOLDER" "${INTERNAL_API_URL:-__UNSET__}"
 replace_in_next "HEALTH_USERNAME_PLACEHOLDER" "${HEALTH_USERNAME:-__UNSET__}"
 replace_in_next "HEALTH_PASSWORD_PLACEHOLDER" "${HEALTH_PASSWORD:-__UNSET__}"
 
@@ -49,7 +49,7 @@ done
 echo "Preparing server.js..."
 cp /app/server.js /tmp/server.js
 sed -i "s|DOMAIN_NAME_PLACEHOLDER|${DOMAIN_NAME}|g" /tmp/server.js
-sed -i "s|API_URL_INTERNAL_PLACEHOLDER|${API_URL_INTERNAL}|g" /tmp/server.js
+sed -i "s|INTERNAL_API_URL_PLACEHOLDER|${INTERNAL_API_URL}|g" /tmp/server.js
 sed -i "s|/NEXT_PUBLIC_BASE_PATH_PLACEHOLDER|${NEXT_PUBLIC_BASE_PATH}|g" /tmp/server.js
 env | grep '^NEXT_PUBLIC_' | while IFS='=' read -r name value; do
   sed -i "s|${name}_PLACEHOLDER|${value}|g" /tmp/server.js
