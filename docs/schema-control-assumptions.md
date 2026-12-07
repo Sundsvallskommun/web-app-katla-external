@@ -58,10 +58,12 @@ Ren rivning när tjänsten tar över — inget av detta ska ersättas.
   `x-oe-invalidFormatMessage` (ersatt av `locales/*/validation.json`), `x-oe-dateRestrictions`
   (regeln bärs redan av `ui:options.step`). Strippas vid publiceringen, per
   `aot-form-schema-plan.md` §8.
-- **Tester fastnaglade i generatorutdata**: `backend/src/tests/schema-contracts.test.ts` pinnar de
-  bokstavliga egenskapsnamnen `['kontaktuppgifter_6115', 'ansokan_6116']`, de tio schemanamnen och
-  `` `2281_${schemaName}_0.1` `` — allt går sönder i samma stund en admin publicerar version 0.2.
-  Ersätts av fixturer som inte är bundna till generatorns utdata.
+- **Tester fastnaglade i generatorutdata**, åtgärdat: testet pinnade de bokstavliga
+  egenskapsnamnen `['kontaktuppgifter_6115', 'ansokan_6116']`, de tio schemanamnen och
+  `` `2281_${schemaName}_0.1` ``. `backend/src/tests/schema-contracts.test.ts` använder i dag
+  syntetiska fixturer (`schema-v1`, `schema-name`, `1.3`) och är inte bundet till generatorns
+  utdata, så en versionshöjning fäller det inte längre. De publicerade AoT-schemana ligger på
+  version 1.1 sedan 2026-10-30, med id på formen `` `2281_<namn>_1.1` ``, inte 0.1.
 
 **Notering om arbetskopian**: helflödesparet (`aot_opene_test`) är borttaget ur arbetskopian —
 JSON-filerna i `backend/src/mocks/` och `docs/jsonschemas/` samt importerna i
