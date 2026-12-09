@@ -93,6 +93,29 @@ describe('validateErrandForSave for a registration', () => {
     expect(validateErrandFormDataMock).toHaveBeenCalledWith([], tForms, 'sv', [SCHEMA_NAME]);
   });
 
+  // Draken matches the obligatoriska attachemnts by attachemnt type, so an untyped file answers no rule there.
+  it('asks for a bilagetyp before the bilagor are checked against the schema', async () => {
+    await expect(
+      validateErrandForSave(errand({ attachments: [{ fileName: 'ritning.pdf' }] }), 'register', context)
+    ).resolves.toEqual(['validation:attachments.category_required']);
+    expect(validateErrandAttachmentsMock).not.toHaveBeenCalled();
+  });
+
+  it('asks once for every file left without a bilagetyp, blanks included', async () => {
+    const untyped = [{ fileName: 'ritning.pdf' }, { fileName: 'meny.pdf', category: '  ' }];
+
+    await expect(validateErrandForSave(errand({ attachments: untyped }), 'register', context)).resolves.toEqual([
+      'validation:attachments.category_required_several',
+    ]);
+  });
+
+  it('passes a typed file on to the schema check', async () => {
+    const typed = [{ fileName: 'ritning.pdf', category: 'FLOOR_PLAN' }];
+
+    await expect(validateErrandForSave(errand({ attachments: typed }), 'register', context)).resolves.toEqual([]);
+    expect(validateErrandAttachmentsMock).toHaveBeenCalled();
+  });
+
   it('checks the bilagor last and reports the first failing rule only', async () => {
     validateErrandAttachmentsMock.mockResolvedValue(['validation:attachments.required']);
 
@@ -136,6 +159,13 @@ describe('validateErrandForSave for a draft', () => {
   it('accepts an uncategorized draft and asks for no bilagor', async () => {
     await expect(validateErrandForSave(errand({ labels: [] }), 'draft', context)).resolves.toEqual([]);
     expect(validateErrandAttachmentsMock).not.toHaveBeenCalled();
+  });
+
+  // The bilagetyp is picked in the form; a draft is where that work is still unfinished.
+  it('saves a draft whose file has no bilagetyp yet', async () => {
+    await expect(
+      validateErrandForSave(errand({ attachments: [{ fileName: 'ritning.pdf' }] }), 'draft', context)
+    ).resolves.toEqual([]);
   });
 
   it('saves a draft even while a stop holds', async () => {

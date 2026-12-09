@@ -1,26 +1,30 @@
-import type { ErrandFormAttachment } from '@interfaces/errand-form';
-import { uploadPendingAttachments } from '@services/errand-service/attachment-service';
-import { useSnackbar } from '@sk-web-gui/react';
-import { useTranslation } from 'react-i18next';
+import type { ErrandFormAttachment, ErrandFormDTO } from '@interfaces/errand-form';
+import { getErrandAttachments, sendPendingAttachments } from '@services/errand-service/attachment-service';
+import { useFormContext } from 'react-hook-form';
 
 /**
- * Sends the bilagor still only in the browser. Runs after the save — SupportManagement takes an
- * upload only for an errand that exists — and reports a failure rather than throwing it.
+ * What the errand holds once a send has stopped halfway. Read back from upstream so a file that
+ * arrived carries its own id and can be opened, retyped or removed; the list it was sent from
+ * holds none. With that read refused too, the files are kept without their blob, which at least
+ * keeps a new attempt from sending them a second time.
  */
-export const useAttachmentUpload = (): ((
-  errandId: string | undefined,
-  attachments: ErrandFormAttachment[] | undefined
-) => Promise<void>) => {
-  const { t } = useTranslation();
-  const toastMessage = useSnackbar();
+const storedAfterSend = async (errandId: string, stored: ErrandFormAttachment[]): Promise<ErrandFormAttachment[]> =>
+  getErrandAttachments(errandId).catch(() => stored.map((attachment) => ({ ...attachment, file: undefined })));
 
-  return async (errandId, attachments) => {
-    if (!errandId) return;
+/**
+ * Sends the bilagor still only in the browser and keeps the form in step: a file that arrived
+ * leaves the pending list, a file that did not stays in it. Answers with the ones still only in
+ * the browser, so the caller can hold the registration back rather than file an errand whose
+ * bilagor never arrived.
+ */
+export const useAttachmentUpload = (): ((errandId: string) => Promise<ErrandFormAttachment[]>) => {
+  const { getValues, setValue } = useFormContext<ErrandFormDTO>();
 
-    try {
-      await uploadPendingAttachments(errandId, attachments);
-    } catch {
-      toastMessage({ position: 'bottom', status: 'error', message: t('errand-information:attachments.upload_error') });
-    }
+  return async (errandId) => {
+    const { stored, pending } = await sendPendingAttachments(errandId, getValues('attachments'));
+    if (pending.length === 0) return pending;
+
+    setValue('attachments', [...(await storedAfterSend(errandId, stored)), ...pending]);
+    return pending;
   };
 };

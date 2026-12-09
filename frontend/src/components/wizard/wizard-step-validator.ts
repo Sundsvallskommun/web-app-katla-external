@@ -2,6 +2,7 @@ import { ErrandFormDTO } from '@interfaces/errand-form';
 import { validateErrandAttachments } from '@utils/errand-attachments';
 import {
   PreconditionContext,
+  validateAttachmentTypes,
   validateCategorization,
   validateFormData,
   validateOwner,
@@ -30,8 +31,10 @@ export async function validateStep(
     }
     case 'details':
       return validateFormData(formValues, 'register', tForms, locale, namespace);
-    case 'attachments':
-      return validateErrandAttachments(formValues, t, locale, namespace);
+    case 'attachments': {
+      const untyped = validateAttachmentTypes(formValues, t);
+      return untyped.length > 0 ? untyped : validateErrandAttachments(formValues, t, locale, namespace);
+    }
     default:
       return [];
   }

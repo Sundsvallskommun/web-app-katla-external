@@ -26,8 +26,10 @@ import { useMetadataStore } from 'src/stores/metadata-store';
 
 /**
  * Saving is the same sequence for the desktop button group and the wizard: check the
- * preconditions, prepare, create or update, send the pending bilagor, then reset the form to what
- * upstream answered. `saveDraft` validates on its own. Registration is confirmed in a dialog
+ * preconditions, prepare, write the errand as a draft, send the pending bilagor, activate it once
+ * they have all arrived, then reset the form to what upstream answered. A registration whose
+ * attachments do not all arrive stays a draft, so a handler never meets an errand that is missing the
+ * attachments it requires. `saveDraft` validates on its own. Registration is confirmed in a dialog
  * first, so the surface calls `validate('register')` before opening it and `register` only saves.
  *
  * Every errand lists the citizen, as owner or as contact person. A form where they are neither is
@@ -83,11 +85,50 @@ export const useSaveErrand = () => {
       : t('errand-information:save_message.error_with_status', { status });
   };
 
+  /** Written as a draft whatever the intent: the errand is activated only once every bilaga has arrived. */
+  const writeDraft = async (): Promise<ErrandDTO> => {
+    const errandData = prepareErrandForApi(getValues(), 'DRAFT', namespace);
+    return errandId ? updateErrand(errandId, errandData) : createErrand(errandData);
+  };
+
+  /**
+   * Files the errand. Sent as the whole errand rather than as a lifecycle on its own, since that
+   * is the body a registration has always used and nothing has changed since the draft was
+   * written a moment earlier.
+   */
+  const activate = async (id: string): Promise<ErrandDTO> =>
+    updateErrand(id, prepareErrandForApi(getValues(), 'ACTIVE', namespace));
+
+  /** Upstream answers a saved errand with its id; without one there is nothing to attach to or activate. */
+  const savedId = (draft: ErrandDTO): string => {
+    if (!draft.id) throw new Error('The saved errand came back without an id');
+    return draft.id;
+  };
+
+  /** Keeps a new attempt from filing a second errand: the draft exists even where the save stopped. */
+  const rememberDraft = (id: string) => {
+    setValue('id', id);
+    setValue('lifecycle', 'DRAFT');
+  };
+
+  const uploadErrorMessage = (lifecycle: ErrandLifecycle): string => {
+    if (lifecycle === 'ACTIVE') return t('errand-information:attachments.upload_error_register');
+    return t('errand-information:attachments.upload_error_draft');
+  };
+
   const save = async (lifecycle: ErrandLifecycle, successMessage: string): Promise<ErrandDTO | undefined> => {
     try {
-      const errandData = prepareErrandForApi(getValues(), lifecycle, namespace);
-      const errand = await (errandId ? updateErrand(errandId, errandData) : createErrand(errandData));
-      await uploadAttachments(errand.id, getValues('attachments'));
+      const draft = await writeDraft();
+      const id = savedId(draft);
+      rememberDraft(id);
+
+      const pending = await uploadAttachments(id);
+      if (pending.length > 0) {
+        toastMessage({ position: 'bottom', status: 'error', message: uploadErrorMessage(lifecycle) });
+        return undefined;
+      }
+
+      const errand = lifecycle === 'ACTIVE' ? await activate(id) : draft;
       const errandFormData = jsonParametersToErrandFormData(errand.jsonParameters);
       toastMessage({ position: 'bottom', status: 'success', message: successMessage });
       reset({ ...errand, errandFormData });
