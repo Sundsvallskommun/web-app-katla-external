@@ -1,6 +1,7 @@
 import i18nConfig from '@app/i18nConfig';
 import { CancelErrandDialog } from '@components/cancel-errand-dialog.component';
 import { CitizenContactDialog } from '@components/citizen-contact-dialog.component';
+import { SavingStatus } from '@components/saving-status.component';
 import { useFormValidation } from '@contexts/form-validation-context';
 import { ErrandFormDTO } from '@interfaces/errand-form';
 import { CenterDiv } from '@layouts/center-div.component';
@@ -29,7 +30,7 @@ export const WizardBottomBar: React.FC = () => {
   const { getValues } = useFormContext<ErrandFormDTO>();
   const { setShowValidation } = useFormValidation();
   const reportValidationError = useReportValidationError();
-  const { validate, saveDraft, register, citizenPrompt } = useSaveErrand();
+  const { validate, saveDraft, register, citizenPrompt, saving } = useSaveErrand();
   const { currentStep, goNext, goBack, setStepErrors } = useWizardStore();
   const [isOpen, setIsOpen] = useState(false);
   const [isCancelOpen, setIsCancelOpen] = useState(false);
@@ -69,10 +70,12 @@ export const WizardBottomBar: React.FC = () => {
   return (
     <>
       <div className="flex items-center justify-center px-16 py-12 bg-background-content border-t-1 border-divider gap-12">
+        <SavingStatus saving={saving} />
         {!isFirstStep && (
           <Button
             size="sm"
             variant="tertiary"
+            disabled={saving !== null}
             leftIcon={<ChevronLeft size={18} />}
             onClick={() => {
               setShowValidation(false);
@@ -86,6 +89,7 @@ export const WizardBottomBar: React.FC = () => {
         <Button
           size="sm"
           variant="secondary"
+          disabled={saving !== null}
           onClick={() => {
             setIsCancelOpen(true);
           }}
@@ -97,6 +101,9 @@ export const WizardBottomBar: React.FC = () => {
           <Button
             size="sm"
             variant="primary"
+            disabled={saving !== null}
+            loading={saving === 'draft'}
+            loadingText={t('errand-information:saving.draft')}
             onClick={() => {
               void onSaveDraft();
             }}
@@ -110,6 +117,9 @@ export const WizardBottomBar: React.FC = () => {
             size="sm"
             variant="primary"
             color="vattjom"
+            disabled={saving !== null}
+            loading={saving === 'register'}
+            loadingText={t('errand-information:saving.register')}
             onClick={() => {
               void handleSubmit();
             }}

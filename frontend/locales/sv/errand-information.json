@@ -22,6 +22,12 @@
     "error_with_status": "Något gick fel när ärendet sparades (felkod {{status}})",
     "too_many_requests": "För många försök på kort tid. Vänta en stund och försök igen."
   },
+  "saving": {
+    "draft": "Sparar…",
+    "register": "Skickar…",
+    "draft_status": "Utkastet sparas, vänta.",
+    "register_status": "Ärendet skickas in, vänta."
+  },
   "about": {
     "title": "Vad vill du ansöka/anmäla om?",
     "description": "Välj först kategori för ditt ärende, Alkohol eller Tobak, och sedan vad ärendet gäller. Du kan söka eller bläddra i ärendetyplistan.",
