@@ -40,6 +40,8 @@
   "attachments": {
     "required": "The attachment \"{{label}}\" is missing.",
     "required_several": "The attachments {{labels}} are missing.",
+    "category_required": "Select an attachment type for the file \"{{name}}\".",
+    "category_required_several": "Select an attachment type for the files {{names}}.",
     "check_failed": "The attachments could not be checked. Please try again."
   },
   "stops": {

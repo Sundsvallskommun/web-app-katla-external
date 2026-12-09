@@ -40,6 +40,8 @@
   "attachments": {
     "required": "Bilagan \"{{label}}\" saknas.",
     "required_several": "Bilagorna {{labels}} saknas.",
+    "category_required": "Välj bilagetyp för filen \"{{name}}\".",
+    "category_required_several": "Välj bilagetyp för filerna {{names}}.",
     "check_failed": "Bilagorna kunde inte kontrolleras. Försök igen."
   },
   "stops": {
