@@ -65,9 +65,16 @@ vi.mock('src/config/appconfig', () => ({
 }));
 
 vi.mock('@sk-web-gui/react', () => {
-  const Button = ({ children, onClick }: ButtonHTMLAttributes<HTMLButtonElement>) => (
-    <button type="button" onClick={onClick}>
-      {children}
+  // Mirrors the real Button: `loading` swaps in the loading text and disables the button.
+  const Button = ({
+    children,
+    onClick,
+    disabled,
+    loading,
+    loadingText,
+  }: ButtonHTMLAttributes<HTMLButtonElement> & { loading?: boolean; loadingText?: string }) => (
+    <button type="button" onClick={onClick} disabled={(disabled ?? false) || (loading ?? false)}>
+      {loading ? loadingText : children}
     </button>
   );
   const Dialog = ({ children, show }: { children?: ReactNode; show?: boolean }) =>
@@ -312,6 +319,87 @@ describe('What registration requires before it will submit', () => {
         );
       });
       expect(routerPushMock).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('while the errand is being saved', () => {
+    const SAVED = { id: 'id-1', errandNumber: 'AOT-1', jsonParameters: [] };
+    const draftButton = () => screen.getByRole('button', { name: /errand-information:(save_draft|saving\.draft)/ });
+    const registerButton = () => screen.getByRole('button', { name: 'errand-information:register' });
+    const cancelButton = () => screen.getByRole('button', { name: 'errand-information:cancel' });
+
+    /** A create that stays pending until the test lets it answer. */
+    const pendingCreate = () => {
+      let answer: (value: typeof SAVED) => void = () => undefined;
+      createErrandMock.mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            answer = resolve;
+          })
+      );
+      return () => {
+        answer(SAVED);
+      };
+    };
+
+    it('shows the save in progress and locks every button', async () => {
+      pendingCreate();
+      renderButtons({ stakeholders: WITH_CITIZEN });
+
+      clickSaveDraft();
+
+      await waitFor(() => {
+        expect(draftButton()).toHaveTextContent('errand-information:saving.draft');
+      });
+      expect(draftButton()).toBeDisabled();
+      expect(registerButton()).toBeDisabled();
+      expect(cancelButton()).toBeDisabled();
+      expect(screen.getByRole('status')).toHaveTextContent('errand-information:saving.draft_status');
+    });
+
+    it('creates one errand when the citizen clicks twice', async () => {
+      const answer = pendingCreate();
+      renderButtons({ stakeholders: WITH_CITIZEN });
+
+      clickSaveDraft();
+      clickSaveDraft();
+
+      await waitFor(() => {
+        expect(createErrandMock).toHaveBeenCalledTimes(1);
+      });
+      answer();
+      await waitFor(() => {
+        expect(snackbarMock).toHaveBeenCalledWith(expect.objectContaining({ status: 'success' }));
+      });
+      expect(createErrandMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('releases the buttons once the save has answered', async () => {
+      const answer = pendingCreate();
+      renderButtons({ stakeholders: WITH_CITIZEN });
+
+      clickSaveDraft();
+      await waitFor(() => {
+        expect(draftButton()).toBeDisabled();
+      });
+      answer();
+
+      await waitFor(() => {
+        expect(draftButton()).toBeEnabled();
+      });
+      expect(draftButton()).toHaveTextContent('errand-information:save_draft');
+      expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    });
+
+    it('releases the buttons when the save fails', async () => {
+      createErrandMock.mockRejectedValue({ isAxiosError: true, response: { status: 502 } });
+      renderButtons({ stakeholders: WITH_CITIZEN });
+
+      clickSaveDraft();
+
+      await expectReported('errand-information:save_message.error_with_status');
+      expect(draftButton()).toBeEnabled();
+      expect(registerButton()).toBeEnabled();
     });
   });
 
