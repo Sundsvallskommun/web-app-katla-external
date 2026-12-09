@@ -45,6 +45,19 @@ export const validateOwnerDetails = (values: ErrandFormDTO, t: TFunction): strin
 };
 
 /**
+ * Every attachment needs an attachemnt type: Draken matches the mandatory attachemnts by type, so an untyped
+ * file answers no requirement there however relevant it is to the errand.
+ */
+export const validateAttachmentTypes = (values: ErrandFormDTO, t: TFunction): string[] => {
+  const untyped = (values.attachments ?? []).filter((attachment) => !attachment.category?.trim());
+  if (untyped.length === 0) return [];
+  if (untyped.length === 1) return [t('validation:attachments.category_required', { name: untyped[0].fileName })];
+
+  const names = untyped.map((attachment) => `"${attachment.fileName}"`).join(', ');
+  return [t('validation:attachments.category_required_several', { names })];
+};
+
+/**
  * Upstream validates the filed answers against their schema, so an invalid form is shown here
  * rather than answered with 400. A registration needs every schema of the ärendetyp filled in;
  * a draft is checked only on the forms that have been opened.
@@ -78,6 +91,7 @@ export async function validateErrandForSave(
         () => validateOwnerDetails(values, t),
         () => validateFormData(values, intent, tForms, locale, namespace),
         () => validateErrandStops(values, t, locale, namespace),
+        () => validateAttachmentTypes(values, t),
         () => validateErrandAttachments(values, t, locale, namespace),
       ]
     : [() => validateOwner(values, t), () => validateFormData(values, intent, tForms, locale, namespace)];

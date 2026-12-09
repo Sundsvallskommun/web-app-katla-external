@@ -1,9 +1,14 @@
-import { getErrandAttachments, updateErrandAttachmentCategory } from '@services/errand-service/attachment-service';
+import {
+  getErrandAttachments,
+  sendPendingAttachments,
+  updateErrandAttachmentCategory,
+} from '@services/errand-service/attachment-service';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const apiMocks = vi.hoisted(() => ({
   get: vi.fn(),
   patch: vi.fn(),
+  post: vi.fn(),
 }));
 
 vi.mock('@services/api-service', () => ({
@@ -56,5 +61,49 @@ describe('attachment service', () => {
     expect(apiMocks.patch).toHaveBeenCalledWith('supportmanagement/errand/errand-id/attachments/a-1', {
       category: 'FLOOR_PLAN',
     });
+  });
+});
+
+// A refused upload leaves nothing on the errand, so what is still pending is what a new attempt
+// has to send. These cover that bookkeeping, which is what keeps a retry from filing duplicates.
+describe('sending the bilagor that are still only in the browser', () => {
+  const picked = (fileName: string) => ({ fileName, file: new File(['x'], fileName, { type: 'application/pdf' }) });
+
+  it('sends a picked file and leaves a stored one alone', async () => {
+    apiMocks.post.mockResolvedValue({ data: {} });
+    const stored = { id: 'a-1', fileName: 'stored.pdf' };
+    const file = picked('ny.pdf');
+
+    const result = await sendPendingAttachments('errand-id', [stored, file]);
+
+    expect(apiMocks.post).toHaveBeenCalledTimes(1);
+    expect(result).toEqual({ stored: [stored, file], pending: [] });
+  });
+
+  it('stops at the first failure and answers with the files that are left', async () => {
+    apiMocks.post.mockResolvedValueOnce({ data: {} }).mockRejectedValueOnce(new Error('upstream'));
+    const first = picked('forst.pdf');
+    const second = picked('andra.pdf');
+    const third = picked('tredje.pdf');
+
+    const result = await sendPendingAttachments('errand-id', [first, second, third]);
+
+    expect(apiMocks.post).toHaveBeenCalledTimes(2);
+    expect(result).toEqual({ stored: [first], pending: [second, third] });
+  });
+
+  it('counts a stored file as stored even when an earlier upload failed', async () => {
+    apiMocks.post.mockRejectedValue(new Error('upstream'));
+    const file = picked('ny.pdf');
+    const stored = { id: 'a-1', fileName: 'stored.pdf' };
+
+    const result = await sendPendingAttachments('errand-id', [file, stored]);
+
+    expect(result.pending).toEqual([file]);
+  });
+
+  it('takes an errand with no bilagor at all', async () => {
+    await expect(sendPendingAttachments('errand-id', undefined)).resolves.toEqual({ stored: [], pending: [] });
+    expect(apiMocks.post).not.toHaveBeenCalled();
   });
 });

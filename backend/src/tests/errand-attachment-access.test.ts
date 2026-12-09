@@ -125,12 +125,14 @@ describe('errand attachment access', () => {
     expect(deleteRequest).not.toHaveBeenCalled();
   });
 
-  it('still takes an upload for an active errand, since registration activates before sending', async () => {
+  // Registration activates the errand last, so an active errand has all its attachemnts already.
+  it('refuses an upload to an errand that is no longer a draft', async () => {
     upstreamErrand(mockCitizenPartyId, mockOrganizationPartyId, 'ACTIVE');
 
-    await new SupportManagementAttachmentController().createAttachment(requestAs(mockCitizenPartyId), mockErrandId, [pdf()], attachmentDto());
-
-    expect(post).toHaveBeenCalledTimes(1);
+    await expect(
+      new SupportManagementAttachmentController().createAttachment(requestAs(mockCitizenPartyId), mockErrandId, [pdf()], attachmentDto()),
+    ).rejects.toMatchObject({ status: 409 });
+    expect(post).not.toHaveBeenCalled();
   });
 
   it('refuses to delete from an errand that is no longer a draft', async () => {
@@ -184,6 +186,39 @@ describe('errand attachment access', () => {
       data: { purpose: { id: FLOOR_PLAN_PURPOSE_ID } },
       propagateClientError: true,
     });
+  });
+
+  // One step for the citizen, so one step here: a failure never leaves a file behind to be
+  // counted as sent, which is what makes a new attempt safe to send only what is missing.
+  it('removes the file again when its bilagetyp cannot be set', async () => {
+    upstreamErrandAndPurposes(mockCitizenPartyId);
+    patch.mockRejectedValue(new Error('upstream refused the purpose'));
+
+    await expect(
+      new SupportManagementAttachmentController().createAttachment(requestAs(mockCitizenPartyId), mockErrandId, [pdf()], attachmentDto('FLOOR_PLAN')),
+    ).rejects.toThrow('upstream refused the purpose');
+
+    expect(deleteRequest).toHaveBeenCalledTimes(1);
+    expect(deleteRequest.mock.calls[0]?.[0]).toMatchObject({ url: `${ATTACHMENTS_URL}/attachment-id` });
+  });
+
+  it('reports the original error even when the file cannot be removed either', async () => {
+    upstreamErrandAndPurposes(mockCitizenPartyId);
+    patch.mockRejectedValue(new Error('upstream refused the purpose'));
+    deleteRequest.mockRejectedValue(new Error('the removal was refused too'));
+
+    await expect(
+      new SupportManagementAttachmentController().createAttachment(requestAs(mockCitizenPartyId), mockErrandId, [pdf()], attachmentDto('FLOOR_PLAN')),
+    ).rejects.toThrow('upstream refused the purpose');
+  });
+
+  it('removes nothing when the upload carries no bilagetyp', async () => {
+    upstreamErrand(mockCitizenPartyId, mockOrganizationPartyId);
+
+    await new SupportManagementAttachmentController().createAttachment(requestAs(mockCitizenPartyId), mockErrandId, [pdf()], attachmentDto());
+
+    expect(patch).not.toHaveBeenCalled();
+    expect(deleteRequest).not.toHaveBeenCalled();
   });
 
   it('refuses an unknown bilagetyp before anything is uploaded', async () => {

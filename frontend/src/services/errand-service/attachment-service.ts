@@ -61,17 +61,38 @@ export const downloadErrandAttachment = async (errandId: string, attachmentId: s
     .get<Blob>(`supportmanagement/errand/${errandId}/attachments/${attachmentId}`, { responseType: 'blob' })
     .then((res) => res.data);
 
+/** What the errand holds after a send, and what is still only in the browser. */
+export interface AttachmentSendResult {
+  stored: ErrandFormAttachment[];
+  pending: ErrandFormAttachment[];
+}
+
 /**
  * SupportManagement takes an attachment only for an errand that exists, so files picked during
  * registration wait in form state and are sent once the errand has an id. Uploads run one at a
- * time: the first failure stops the rest, and the files it did not reach are still in form state.
+ * time and stop at the first failure. A refused upload leaves nothing on the errand, so what
+ * comes back as pending is exactly what a new attempt has to send.
  */
-export async function uploadPendingAttachments(
+export async function sendPendingAttachments(
   errandId: string,
   attachments: ErrandFormAttachment[] | undefined
-): Promise<void> {
-  for (const attachment of attachments ?? []) {
-    if (!attachment.file) continue;
-    await uploadErrandAttachment(errandId, attachment.file, attachment.category);
+): Promise<AttachmentSendResult> {
+  const queue = attachments ?? [];
+  const stored: ErrandFormAttachment[] = [];
+
+  for (const [index, attachment] of queue.entries()) {
+    if (!attachment.file) {
+      stored.push(attachment);
+      continue;
+    }
+
+    try {
+      await uploadErrandAttachment(errandId, attachment.file, attachment.category);
+      stored.push(attachment);
+    } catch {
+      return { stored, pending: queue.slice(index).filter((candidate) => !!candidate.file) };
+    }
   }
+
+  return { stored, pending: [] };
 }

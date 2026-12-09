@@ -10,15 +10,23 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { createErrandMock, routerPushMock, snackbarMock, updateErrandMock, validateErrandFormDataMock } = vi.hoisted(
-  () => ({
-    createErrandMock: vi.fn(),
-    routerPushMock: vi.fn(),
-    snackbarMock: vi.fn(),
-    updateErrandMock: vi.fn(),
-    validateErrandFormDataMock: vi.fn(),
-  })
-);
+const {
+  createErrandMock,
+  getErrandAttachmentsMock,
+  routerPushMock,
+  sendPendingAttachmentsMock,
+  snackbarMock,
+  updateErrandMock,
+  validateErrandFormDataMock,
+} = vi.hoisted(() => ({
+  createErrandMock: vi.fn(),
+  getErrandAttachmentsMock: vi.fn(),
+  routerPushMock: vi.fn(),
+  sendPendingAttachmentsMock: vi.fn(),
+  snackbarMock: vi.fn(),
+  updateErrandMock: vi.fn(),
+  validateErrandFormDataMock: vi.fn(),
+}));
 
 // These cases are about categorization and ownership. What makes the form data valid is a
 // separate precondition, covered in json/schema-utils.test.ts; here it only answers.
@@ -34,6 +42,13 @@ vi.mock('@components/cancel-errand-dialog.component', () => ({
 vi.mock('@services/errand-service/errand-service', () => ({
   createErrand: createErrandMock,
   updateErrand: updateErrandMock,
+}));
+
+// The bilagor are sent between the draft and the activation. What that send does with them is
+// covered in attachment-service.test.ts; here it only answers.
+vi.mock('@services/errand-service/attachment-service', () => ({
+  getErrandAttachments: getErrandAttachmentsMock,
+  sendPendingAttachments: sendPendingAttachmentsMock,
 }));
 
 vi.mock('next/navigation', () => ({
@@ -108,7 +123,9 @@ const renderButtons = (defaultValues: Partial<ErrandFormDTO> = {}, self: Stakeho
 describe('What registration requires before it will submit', () => {
   beforeEach(() => {
     createErrandMock.mockReset();
+    getErrandAttachmentsMock.mockReset().mockResolvedValue([]);
     routerPushMock.mockReset();
+    sendPendingAttachmentsMock.mockReset().mockResolvedValue({ stored: [], pending: [] });
     snackbarMock.mockReset();
     updateErrandMock.mockReset();
     validateErrandFormDataMock.mockReset();
@@ -237,6 +254,67 @@ describe('What registration requires before it will submit', () => {
     });
   });
 
+  // A handler must never meet an errand that is missing the attachemnts it requires, so the errand is
+  // written as a draft, the attachemnts are sent, and only then is it filed.
+  describe('when the bilagor are sent', () => {
+    const PENDING = [{ fileName: 'ritning.pdf', category: 'FLOOR_PLAN' }];
+
+    const saveAndConfirm = async () => {
+      clickRegister();
+      fireEvent.click(await screen.findByRole('button', { name: 'errand-information:submit_confirm.submit' }));
+    };
+
+    it('writes a draft, sends them, and files the errand last', async () => {
+      createErrandMock.mockResolvedValue({ id: 'id-1', errandNumber: 'AOT-1', jsonParameters: [] });
+      updateErrandMock.mockResolvedValue({ id: 'id-1', errandNumber: 'AOT-1', jsonParameters: [] });
+      renderButtons({ labels: CLASSIFICATION, stakeholders: WITH_CITIZEN, attachments: PENDING });
+
+      await saveAndConfirm();
+
+      await waitFor(() => {
+        expect(updateErrandMock).toHaveBeenCalledWith('id-1', expect.objectContaining({ lifecycle: 'ACTIVE' }));
+      });
+      expect(createErrandMock).toHaveBeenCalledWith(expect.objectContaining({ lifecycle: 'DRAFT' }));
+      expect(sendPendingAttachmentsMock.mock.calls[0]?.[0]).toBe('id-1');
+      expect(routerPushMock).toHaveBeenCalled();
+    });
+
+    it('leaves the errand a draft when one of them does not arrive', async () => {
+      createErrandMock.mockResolvedValue({ id: 'id-1', errandNumber: 'AOT-1', jsonParameters: [] });
+      sendPendingAttachmentsMock.mockResolvedValue({ stored: [], pending: PENDING });
+      renderButtons({ labels: CLASSIFICATION, stakeholders: WITH_CITIZEN, attachments: PENDING });
+
+      await saveAndConfirm();
+
+      await waitFor(() => {
+        expect(snackbarMock).toHaveBeenCalledWith(
+          expect.objectContaining({
+            status: 'error',
+            message: 'errand-information:attachments.upload_error_register',
+          })
+        );
+      });
+      expect(updateErrandMock).not.toHaveBeenCalled();
+      expect(routerPushMock).not.toHaveBeenCalled();
+      expect(snackbarMock).not.toHaveBeenCalledWith(expect.objectContaining({ status: 'success' }));
+    });
+
+    it('keeps a draft save in the form when one of them does not arrive', async () => {
+      createErrandMock.mockResolvedValue({ id: 'id-1', errandNumber: 'AOT-1', jsonParameters: [] });
+      sendPendingAttachmentsMock.mockResolvedValue({ stored: [], pending: PENDING });
+      renderButtons({ stakeholders: WITH_CITIZEN, attachments: PENDING });
+
+      clickSaveDraft();
+
+      await waitFor(() => {
+        expect(snackbarMock).toHaveBeenCalledWith(
+          expect.objectContaining({ status: 'error', message: 'errand-information:attachments.upload_error_draft' })
+        );
+      });
+      expect(routerPushMock).not.toHaveBeenCalled();
+    });
+  });
+
   // Every errand lists the citizen; the prompt is the only way to put them back on an errand
   // where they are neither owner nor contact person.
   describe('when the citizen is missing from the stakeholders', () => {
@@ -276,10 +354,14 @@ describe('What registration requires before it will submit', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'errand-information:submit_confirm.submit' }));
 
       await waitFor(() => {
-        expect(createErrandMock).toHaveBeenCalledWith(
+        expect(updateErrandMock).toHaveBeenCalledWith(
+          'id-1',
           expect.objectContaining({ lifecycle: 'ACTIVE', stakeholders: WITH_CITIZEN })
         );
       });
+      expect(createErrandMock).toHaveBeenCalledWith(
+        expect.objectContaining({ lifecycle: 'DRAFT', stakeholders: WITH_CITIZEN })
+      );
       expect(promptCancel).toThrow();
     });
 
