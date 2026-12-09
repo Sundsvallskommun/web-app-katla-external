@@ -82,6 +82,10 @@ const registerErrand = async (page: Page, expectedStakeholderCount: number) => {
   const createRequest = page.waitForRequest(
     (request) => request.url().includes('/supportmanagement/errand/create') && request.method() === 'POST'
   );
+  const activationRequest = page.waitForRequest(
+    (request) =>
+      request.url().endsWith(`/supportmanagement/errand/${mockErrand.id ?? ''}`) && request.method() === 'PATCH'
+  );
   await submitButton.click();
   const request = await createRequest;
   const response = await request.response();
@@ -97,14 +101,24 @@ const registerErrand = async (page: Page, expectedStakeholderCount: number) => {
   ]);
   expect(body.jsonParameters).toEqual([]);
   expect(body.stakeholders?.length).toBe(expectedStakeholderCount);
-  expect(body.lifecycle).toBe('ACTIVE');
+  expect(body.lifecycle).toBe('DRAFT');
   expect(body.labels).toEqual([mockCategoryAlkohol, mockTypeServering, mockSubTypeStadigvarande].map(asErrandLabel));
+
+  // The errand is written as a draft and filed only once its bilagor have arrived, so the
+  // lifecycle the handler acts on comes in the second call, not in the one that created it.
+  const activation = (await activationRequest).postDataJSON() as CreateErrandRequestBody;
+  expect(activation.lifecycle).toBe('ACTIVE');
   return body;
 };
 
 test.describe('Register new errand page', () => {
   test.beforeEach(async ({ appUrl, page }) => {
     await page.route('**/supportmanagement/errand/create', jsonRoute(mockErrand));
+    // Registration files the errand in a second call, once every bilaga has arrived.
+    await page.route(
+      `**/supportmanagement/errand/${mockErrand.id ?? ''}`,
+      jsonRoute({ ...mockErrand, lifecycle: 'ACTIVE' })
+    );
     await page.route('**/supportmanagement/metadata', jsonRoute(mockMetadata));
     // 404 is the errand type having no form yet, not a failure.
     await page.route('**/schemas/**', emptyRoute(404));
