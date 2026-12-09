@@ -6,9 +6,9 @@ export const SavingStatus: React.FC<{ saving: SaveIntent | null }> = ({ saving }
   const { t } = useTranslation();
 
   return (
-    <span role="status" className="sr-only" data-cy="saving-status">
+    <output className="sr-only" data-cy="saving-status">
       {saving === 'draft' && t('errand-information:saving.draft_status')}
       {saving === 'register' && t('errand-information:saving.register_status')}
-    </span>
+    </output>
   );
 };
