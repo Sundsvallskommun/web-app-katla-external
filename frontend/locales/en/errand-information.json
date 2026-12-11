@@ -22,6 +22,12 @@
     "error_with_status": "Something went wrong while saving the case (error code {{status}})",
     "too_many_requests": "Too many attempts in a short time. Wait a moment and try again."
   },
+  "saving": {
+    "draft": "Saving…",
+    "register": "Submitting…",
+    "draft_status": "The draft is being saved, please wait.",
+    "register_status": "The case is being submitted, please wait."
+  },
   "about": {
     "title": "What do you want to apply for or report?",
     "description": "First choose the category of your case, Alcohol or Tobacco, and then what the case concerns. You can search or browse the list of case types.",

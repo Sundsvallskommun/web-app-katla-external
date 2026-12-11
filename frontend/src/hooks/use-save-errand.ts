@@ -15,7 +15,7 @@ import { prepareErrandForApi } from '@utils/prepare-errand';
 import { hasCitizen, withCitizenAsContact } from '@utils/stakeholder';
 import { isAxiosError } from 'axios';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { errandPath } from 'src/constants/services';
@@ -34,6 +34,9 @@ import { useMetadataStore } from 'src/stores/metadata-store';
  *
  * Every errand lists the citizen, as owner or as contact person. A form where they are neither is
  * completed in `validate` after the citizen has seen `citizenPrompt`, which the surface renders.
+ *
+ * `saving` names the save in flight so the surface can show it and lock its buttons; a save
+ * started while another runs is dropped, which stops a double click from creating two errands.
  */
 export const useSaveErrand = () => {
   const { t } = useTranslation();
@@ -49,6 +52,9 @@ export const useSaveErrand = () => {
   const namespace = useMetadataStore((state) => state.metadata?.namespace);
   const uploadAttachments = useAttachmentUpload();
   const errandId = watch('id');
+  const [saving, setSaving] = useState<SaveIntent | null>(null);
+  // State lags a render behind, so two clicks in the same tick would both see `saving === null`.
+  const savingRef = useRef(false);
 
   const ensureCitizenIncluded = async (): Promise<boolean> => {
     if (!self || hasCitizen(getValues('stakeholders'), self)) return true;
@@ -117,6 +123,9 @@ export const useSaveErrand = () => {
   };
 
   const save = async (lifecycle: ErrandLifecycle, successMessage: string): Promise<ErrandDTO | undefined> => {
+    if (savingRef.current) return undefined;
+    savingRef.current = true;
+    setSaving(lifecycle === 'DRAFT' ? 'draft' : 'register');
     try {
       const draft = await writeDraft();
       const id = savedId(draft);
@@ -136,6 +145,9 @@ export const useSaveErrand = () => {
     } catch (error: unknown) {
       toastMessage({ position: 'bottom', status: 'error', message: saveErrorMessage(error) });
       return undefined;
+    } finally {
+      savingRef.current = false;
+      setSaving(null);
     }
   };
 
@@ -158,5 +170,5 @@ export const useSaveErrand = () => {
     onConfirm: () => citizenPromptResolve?.(true),
   };
 
-  return { validate, saveDraft, register, citizenPrompt };
+  return { validate, saveDraft, register, citizenPrompt, saving };
 };

@@ -1,5 +1,6 @@
 import { CancelErrandDialog } from '@components/cancel-errand-dialog.component';
 import { CitizenContactDialog } from '@components/citizen-contact-dialog.component';
+import { SavingStatus } from '@components/saving-status.component';
 import { ErrandFormDTO } from '@interfaces/errand-form';
 import { Button, Dialog } from '@sk-web-gui/react';
 import { appURL } from '@utils/app-url';
@@ -22,7 +23,7 @@ export const ErrandButtonGroup: React.FC<ErrandButtonGroupProps> = ({ isNewErran
   const { t } = useTranslation();
   const service = useService();
   const { watch } = useFormContext<ErrandFormDTO>();
-  const { validate, saveDraft, register, citizenPrompt } = useSaveErrand();
+  const { validate, saveDraft, register, citizenPrompt, saving } = useSaveErrand();
   const [isOpen, setIsOpen] = useState<boolean>(false);
   const [isCancelOpen, setIsCancelOpen] = useState<boolean>(false);
 
@@ -47,9 +48,11 @@ export const ErrandButtonGroup: React.FC<ErrandButtonGroupProps> = ({ isNewErran
 
   return (
     <div className="flex flex-wrap gap-8 md:gap-[1.8rem]">
+      <SavingStatus saving={saving} />
       {isNewErrand && (
         <Button
           variant="secondary"
+          disabled={saving !== null}
           onClick={() => {
             setIsCancelOpen(true);
           }}
@@ -61,6 +64,9 @@ export const ErrandButtonGroup: React.FC<ErrandButtonGroupProps> = ({ isNewErran
         <Button
           data-cy="save-draft-errand"
           variant="primary"
+          disabled={saving !== null}
+          loading={saving === 'draft'}
+          loadingText={t('errand-information:saving.draft')}
           onClick={() => {
             void onSaveDraft();
           }}
@@ -72,6 +78,9 @@ export const ErrandButtonGroup: React.FC<ErrandButtonGroupProps> = ({ isNewErran
         data-cy="register-errand"
         variant="primary"
         color="vattjom"
+        disabled={saving !== null}
+        loading={saving === 'register'}
+        loadingText={t('errand-information:saving.register')}
         onClick={() => {
           void onValidateBeforeRegister();
         }}
