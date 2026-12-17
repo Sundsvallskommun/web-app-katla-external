@@ -305,7 +305,7 @@
         },
         {
           "const": "RUNS_OTHER_LICENSED_BUSINESS",
-          "title": "[TEXT SAKNAS: anpassas till gårdsförsäljning] Jag eller annan person som är ansvarig i företaget driver annat företag med gällande serveringstillstånd idag"
+          "title": "Jag eller annan person som är ansvarig i företaget driver annat företag med gällande tillstånd enligt alkohollagen i dag"
         },
         {
           "const": "KNOWLEDGE_TEST_REQUIRED",
@@ -313,7 +313,7 @@
         }
       ],
       "title": "Kunskap om alkohollagen",
-      "description": "[TEXT SAKNAS: anpassas till gårdsförsäljning] För att få ett serveringstillstånd behöver du eller annan person som är ansvarig i företaget ha kunskap om ansvarsfull alkoholservering och alkohollagen. Denna kunskap kan du visa på flera sätt."
+      "description": "För att få tillstånd för gårdsförsäljning behöver du eller annan person som är ansvarig i företaget ha kunskap om alkohollagen och om de regler som gäller för gårdsförsäljning. Kunskapen visas genom Folkhälsomyndighetens kunskapsprov, som du bokar hos kommunen."
     },
     "knowledgeTestPassedBy": {
       "type": "object",
@@ -337,7 +337,7 @@
         }
       },
       "title": "Organisationsnummer",
-      "description": "[TEXT SAKNAS: anpassas till gårdsförsäljning] Vilket företag med gällande serveringstillstånd driver du eller annan person som är ansvarig i företaget idag?\n\nOm du eller annan företrädare för organisationen har ett serveringstillstånd idag som minst motsvarar den aktuella ansökan, och det inte finns skäl att ifrågasätta kunskaperna, kan det vara så att kunskaperna inte behöver styrkas med ett kunskapsprov."
+      "description": "Vilket företag med gällande tillstånd enligt alkohollagen driver du eller annan person som är ansvarig i företaget i dag?\n\nUppgiften ingår i prövningen av kunskapskravet. Kommunen bedömer i varje enskilt fall om kunskaperna ändå behöver styrkas med kunskapsprovet för gårdsförsäljning."
     },
     "knowledgeTestRegistration": {
       "type": "string",
@@ -352,7 +352,7 @@
         }
       ],
       "title": "Vill du anmäla personer i företaget till kunskapsprovet nu eller senare?",
-      "description": "[TEXT SAKNAS: anpassas till gårdsförsäljning] Om ditt ärende gäller en ansökan om stadigvarande serveringstillstånd så kan inte tillståndet beviljas innan minst en av de personer som du uppger här har genomfört och fått godkänt på kunskapsprovet."
+      "description": "Tillstånd för gårdsförsäljning kan inte beviljas innan minst en av de personer som du uppger här har genomfört och fått godkänt på kunskapsprovet. Provet bokas hos kommunen."
     },
     "knowledgeTestParticipants": {
       "type": "array",
@@ -416,7 +416,7 @@
         ]
       },
       "title": "Ange försäljningsansvariga",
-      "description": "[TEXT SAKNAS: anpassas till gårdsförsäljning] Under öppettider måste det alltid finnas en serveringsansvarig person på plats i verksamheten. Om inte någon av företagets företrädare är på plats måste en annan utsedd och anmäld serveringsansvarig vara på plats. Nedan anger du namn och födelsedatum till den person eller de personer som är ansvariga för servering av alkohol. En person som är serveringsansvarig måste vara minst 20 år.\n\nHar du inte anställt personal ännu kan du fylla i serveringsansvarig personal vid ett senare tillfälle."
+      "description": "Under hela den tid som försäljningen pågår måste du som tillståndshavare, eller en försäljningsansvarig person som du har utsett, vara närvarande på försäljningsstället och ha tillsyn över gårdsförsäljningen. Nedan anger du namn och födelsedatum på den person eller de personer som är försäljningsansvariga. En försäljningsansvarig person måste ha fyllt 20 år.\n\nHar du inte anställt personal ännu kan du fylla i försäljningsansvariga vid ett senare tillfälle."
     },
     "financing": {
       "type": "array",
@@ -962,7 +962,7 @@
     {
       "key": "BONDED_WAREHOUSE_REGISTRATION",
       "label": "Registrering som upplagshavare hos Skatteverket",
-      "description": "[TEXT SAKNAS: var registreringen finns]",
+      "description": "Registreringen framgår av Skatteverkets beslut om godkännande som upplagshavare. Saknar du beslutet kan du begära ett registerutdrag hos Skatteverket.",
       "requiredWhen": {}
     },
     {
